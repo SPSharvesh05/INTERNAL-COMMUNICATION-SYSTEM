@@ -11,17 +11,28 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const server = http.createServer(app);
-const CLIENT_URL = process.env.CLIENT_URL || '*';
+const parseOrigins = (value) => {
+  if (!value) return [];
+  return value
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+};
+
+const originEnv = process.env.CLIENT_URLS || process.env.CLIENT_URL || '';
+const allowedOrigins = parseOrigins(originEnv);
+const allowAllOrigins = allowedOrigins.length === 0 || allowedOrigins.includes('*');
+
 const io = new Server(server, {
   cors: {
-    origin: CLIENT_URL,
+    origin: allowAllOrigins ? true : allowedOrigins,
     methods: ["GET", "POST", "DELETE", "PUT", "PATCH"]
   }
 });
 
 app.set('io', io);
 
-app.use(cors({ origin: process.env.CLIENT_URL || true }));
+app.use(cors({ origin: allowAllOrigins ? true : allowedOrigins }));
 app.use(express.json());
 
 // Models (ensure they are registered before sequelize.sync)
@@ -37,10 +48,15 @@ app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/upload', uploadRoutes);
 
-app.use('/uploads', express.static(path.join(__dirname, '/uploads')));
+const uploadDir = process.env.UPLOAD_DIR || path.join(__dirname, '/uploads');
+app.use('/uploads', express.static(uploadDir));
 
 app.get('/', (req, res) => {
   res.send('API is running...');
+});
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
 });
 
 // Socket.io connection

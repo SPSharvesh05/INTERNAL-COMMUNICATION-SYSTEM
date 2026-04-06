@@ -36,6 +36,12 @@ if (dbConfig.dialect === 'mysql') {
             port: dbConfig.port,
             dialect: 'mysql',
             logging: dbConfig.logging,
+            dialectOptions: process.env.DB_SSL === 'true' ? {
+                ssl: {
+                    require: true,
+                    rejectUnauthorized: true
+                }
+            } : {},
             pool: {
                 max: 5,
                 min: 0,
